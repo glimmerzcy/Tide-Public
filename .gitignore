@@ -1,0 +1,59 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+*.xml
+latency
+# add csv to git
+# *.csv
+mem_*
+cpu_*
+server.*.log
+client.*.log
+heartbeat.*.log
+
+
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+
+# Dependency directories (remove the comment below to include it)
+# vendor/
+.idea/
+.DS_Store
+
+server.pid
+client.pid
+
+program/client/client
+program/server/server
+
+bin/client
+bin/server
+
+bin/deploy/client
+bin/deploy/server
+
+bin/deploy/linux/client
+bin/deploy/linux/server
+
+bin/deploy/linux-docker/client
+bin/deploy/linux-docker/server
+
+bin/deploy/macos/client
+bin/deploy/macos/server
+
+experiment/bin/client
+experiment/bin/server
+experiment/bin/heartbeat
+
+experiment/local/client
+experiment/local/server
+
+.log
+/package-lock.json
+/node_modules/

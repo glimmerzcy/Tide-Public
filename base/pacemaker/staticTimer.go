@@ -1,0 +1,110 @@
+package pacemaker
+
+import (
+	"github.com/glimmerzcy/tide/base/types"
+	"sync"
+	"time"
+)
+
+type StaticTimer struct {
+	base       time.Duration
+	timeout    time.Duration
+	curView    types.View
+	startTime  time.Time
+	tmoHandler func(msg interface{})
+	mu         sync.Mutex
+
+	newViewChan      chan types.View
+	timeoutViewChan  chan types.View
+	timeoutEventChan chan int
+
+	isTiming bool
+}
+
+// 静态计时器的超时时间永远都是 base，不会响应调整计时器的函数
+func NewStaticTimer(base time.Duration, tmoHandler func(msg interface{}), start bool) *StaticTimer {
+	t := &StaticTimer{
+		base:      base,
+		timeout:   base,
+		curView:   0,
+		startTime: time.Now(),
+
+		newViewChan:      make(chan types.View, 100),
+		timeoutViewChan:  make(chan types.View, 100),
+		timeoutEventChan: make(chan int, 100),
+		isTiming:         !start,
+
+		tmoHandler: tmoHandler,
+	}
+	go t.listen()
+	return t
+}
+
+func (t *StaticTimer) AdvanceView(view types.View) {
+	t.newViewChan <- view
+}
+
+func (t *StaticTimer) DoubleTimeOut() {
+	//t.timeoutEventChan <- 1
+}
+
+func (t *StaticTimer) BackOffTimeOut() {
+	//t.timeoutEventChan <- 2
+}
+
+func (t *StaticTimer) AddOneTimeOut() {
+	//t.timeoutEventChan <- 3
+}
+
+func (t *StaticTimer) GetTimeOut() time.Duration {
+	return t.timeout
+}
+
+func (t *StaticTimer) wait(view types.View, ddl time.Time) {
+	for {
+		now := time.Now()
+		if now.After(ddl) {
+			t.timeoutViewChan <- view
+			return
+		}
+	}
+}
+
+func (t *StaticTimer) startWait() {
+	t.isTiming = true
+	go t.wait(t.curView, t.startTime.Add(t.timeout))
+}
+
+func (t *StaticTimer) listen() {
+	time.Sleep(time.Second / 8)
+	for {
+		select {
+		case view := <-t.newViewChan:
+			if view >= t.curView {
+				t.curView = view + 1
+				t.startTime = time.Now()
+				if !t.isTiming {
+					t.startWait()
+				}
+			}
+		case view := <-t.timeoutViewChan:
+			t.isTiming = false
+			if view == t.curView {
+				t.tmoHandler(DTTMO{View: t.curView})
+			} else {
+				t.startWait()
+			}
+		case event := <-t.timeoutEventChan:
+			switch event {
+			case 1:
+				t.timeout = t.timeout * 2
+			case 2:
+				if t.timeout > t.base {
+					t.timeout = t.timeout - t.base
+				}
+			case 3:
+				t.timeout = t.timeout + t.base
+			}
+		}
+	}
+}
